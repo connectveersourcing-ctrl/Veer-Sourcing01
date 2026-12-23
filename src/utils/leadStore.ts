@@ -451,6 +451,63 @@ export async function updateEnquiryStatus(
   return { ok: true };
 }
 
+export async function deleteEnquiry(
+  id: string,
+  password: string,
+  row: EnquiryRecord
+): Promise<{ ok: boolean; deletedFromSheet: boolean; error?: string }> {
+  const remaining = getLocalEnquiries()
+    .filter((item) => !(item.srno === row.srno && item.date === row.date && item.phone === row.phone))
+    .map((item) =>
+      row.sheetRow >= 2 && item.sheetRow > row.sheetRow
+        ? { ...item, sheetRow: item.sheetRow - 1 }
+        : item
+    );
+  saveLocalEnquiries(remaining);
+
+  const sheetUrl = getEffectiveSheetUrl();
+  if (!sheetUrl || row.sheetRow < 2) {
+    return { ok: true, deletedFromSheet: false };
+  }
+  try {
+    const res = await fetch(sheetUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({
+        action: 'delete',
+        id: id.trim(),
+        password: password.trim(),
+        row: row.sheetRow,
+      }),
+    });
+    const text = await res.text();
+    let json: Record<string, unknown> = {};
+    try {
+      json = JSON.parse(text);
+    } catch {
+      return {
+        ok: false,
+        deletedFromSheet: false,
+        error: 'Deleted in dashboard; redeploy updated Code.gs to delete rows from Google Sheet.',
+      };
+    }
+    if (json.ok !== true) {
+      return {
+        ok: false,
+        deletedFromSheet: false,
+        error: typeof json.error === 'string' ? json.error : 'Update Code.gs once to delete rows from Google Sheet.',
+      };
+    }
+    return { ok: true, deletedFromSheet: true };
+  } catch {
+    return {
+      ok: false,
+      deletedFromSheet: false,
+      error: 'Deleted locally; could not reach Google Sheet.',
+    };
+  }
+}
+
 function parseDateFallback(dateStr: string): string {
   const d = new Date(dateStr);
   return Number.isNaN(d.getTime()) ? new Date().toISOString() : d.toISOString();

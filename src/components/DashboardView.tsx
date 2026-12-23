@@ -14,11 +14,13 @@ import {
   RefreshCw,
   Search,
   Smartphone,
+  Trash2,
   Undo2,
   WifiOff,
 } from 'lucide-react';
 import { SiteConfig, SOURCING_CATEGORIES } from '../data/sourcingData';
 import {
+  deleteEnquiry,
   EnquiryRecord,
   fetchEnquiriesFromBackend,
   getSavedDashAuth,
@@ -100,6 +102,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [visibleCount, setVisibleCount] = useState(20);
   const [toast, setToast] = useState<{ msg: string; undo?: () => void } | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<EnquiryRecord | null>(null);
+  const [deleteInput, setDeleteInput] = useState('');
+  const [deleteBusy, setDeleteBusy] = useState(false);
 
   // PWA install prompt
   const [installEvent, setInstallEvent] = useState<BeforeInstallPromptEvent | null>(null);
@@ -212,6 +217,40 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       );
       await updateEnquiryStatus(creds.id, creds.password, item, prev);
     });
+  };
+
+  const openDeleteModal = (item: EnquiryRecord) => {
+    setDeleteTarget(item);
+    setDeleteInput('');
+  };
+
+  const closeDeleteModal = () => {
+    if (deleteBusy) return;
+    setDeleteTarget(null);
+    setDeleteInput('');
+  };
+
+  const confirmDeleteLead = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!creds || !deleteTarget || deleteInput.trim().toLowerCase() !== 'delete' || deleteBusy) return;
+    const target = deleteTarget;
+    setDeleteBusy(true);
+    const res = await deleteEnquiry(creds.id, creds.password, target);
+    setDeleteBusy(false);
+    setRows((list) =>
+      list
+        .filter((r) => !(r.srno === target.srno && r.date === target.date && r.phone === target.phone))
+        .map((r) => (target.sheetRow >= 2 && r.sheetRow > target.sheetRow ? { ...r, sheetRow: r.sheetRow - 1 } : r))
+    );
+    setDeleteTarget(null);
+    setDeleteInput('');
+    if (res.deletedFromSheet) {
+      showToast('Lead permanently deleted.');
+    } else if (res.error) {
+      showToast(res.error);
+    } else {
+      showToast('Lead deleted.');
+    }
   };
 
   const LEAD_EXPORT_HEADERS = [
@@ -683,21 +722,30 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                           {r.requirement}
                         </button>
 
-                        <div className="mt-3 flex items-center gap-2 border-t border-[var(--d-border)] pt-3">
-                          <a
-                            href={`tel:+91${r.phone}`}
-                            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-full border border-[var(--d-border)] px-3.5 text-xs font-semibold"
+                        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--d-border)] pt-3">
+                          <div className="flex items-center gap-2">
+                            <a
+                              href={`tel:+91${r.phone}`}
+                              className="inline-flex min-h-[38px] items-center gap-1.5 rounded-full border border-[var(--d-border)] px-3.5 text-xs font-semibold"
+                            >
+                              <Phone className="h-3.5 w-3.5" /> Call
+                            </a>
+                            <a
+                              href={`https://wa.me/91${r.phone}`}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex min-h-[38px] items-center gap-1.5 rounded-full border border-[var(--d-border)] px-3.5 text-xs font-semibold"
+                            >
+                              <MessageCircle className="h-3.5 w-3.5" /> WhatsApp
+                            </a>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => openDeleteModal(r)}
+                            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-full border border-red-500/35 px-3.5 text-xs font-semibold text-red-500 transition-colors hover:bg-red-500/10"
                           >
-                            <Phone className="h-3.5 w-3.5" /> Call
-                          </a>
-                          <a
-                            href={`https://wa.me/91${r.phone}`}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-full border border-[var(--d-border)] px-3.5 text-xs font-semibold"
-                          >
-                            <MessageCircle className="h-3.5 w-3.5" /> WhatsApp
-                          </a>
+                            <Trash2 className="h-3.5 w-3.5" /> Delete
+                          </button>
                         </div>
                       </article>
                     );
@@ -856,6 +904,80 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           </button>
         ))}
       </nav>
+
+      {/* 2-Step Delete Lead Confirmation Modal */}
+      {deleteTarget && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="delete-lead-title"
+          onClick={closeDeleteModal}
+        >
+          <form
+            onSubmit={confirmDeleteLead}
+            onClick={(e) => e.stopPropagation()}
+            className="modal-animate w-full max-w-md rounded-2xl border border-[var(--d-border)] bg-[var(--d-surface)] p-6 shadow-2xl"
+          >
+            <div className="flex items-center gap-3 text-red-500">
+              <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-red-500/15">
+                <Trash2 className="h-5 w-5" aria-hidden="true" />
+              </span>
+              <div>
+                <h3 id="delete-lead-title" className="font-display text-base font-bold text-[var(--d-text)]">
+                  Delete lead permanently?
+                </h3>
+                <p className="text-xs text-[var(--d-muted)]">2-step verification required</p>
+              </div>
+            </div>
+
+            <div className="mt-4 rounded-xl border border-[var(--d-border)] bg-[var(--d-surface-2)] p-3.5 text-xs">
+              <p className="font-semibold text-[var(--d-text)]">
+                {deleteTarget.name} <span className="font-normal text-[var(--d-muted)]">({deleteTarget.phone})</span>
+              </p>
+              <p className="mt-0.5 text-[var(--d-muted)]">
+                {deleteTarget.category} · {deleteTarget.location}
+              </p>
+              <p className="mt-1.5 line-clamp-2 text-[var(--d-text)]/90">{deleteTarget.requirement}</p>
+            </div>
+
+            <div className="mt-4">
+              <label htmlFor="confirm-delete-input" className="mb-1.5 block text-xs font-medium text-[var(--d-muted)]">
+                Type <strong className="text-red-500">delete</strong> below to confirm permanent removal:
+              </label>
+              <input
+                id="confirm-delete-input"
+                type="text"
+                autoFocus
+                autoComplete="off"
+                value={deleteInput}
+                onChange={(e) => setDeleteInput(e.target.value)}
+                placeholder="Type delete"
+                className="w-full min-h-[44px] rounded-xl border border-[var(--d-border)] bg-[var(--d-surface-2)] px-3.5 text-sm text-[var(--d-text)] focus:border-red-500 focus:outline-none"
+              />
+            </div>
+
+            <div className="mt-5 flex items-center justify-end gap-2.5">
+              <button
+                type="button"
+                onClick={closeDeleteModal}
+                disabled={deleteBusy}
+                className="min-h-[42px] rounded-full border border-[var(--d-border)] px-5 text-xs font-semibold text-[var(--d-text)] disabled:opacity-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={deleteInput.trim().toLowerCase() !== 'delete' || deleteBusy}
+                className="inline-flex min-h-[42px] items-center gap-1.5 rounded-full bg-red-600 px-5 text-xs font-semibold text-white transition-opacity hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                {deleteBusy && <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />}
+                Confirm delete
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
 
       {/* iOS Install Hint Modal */}
       {showIosHint && (

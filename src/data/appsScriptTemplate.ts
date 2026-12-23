@@ -270,6 +270,21 @@ function doPost(e) {
         return jsonOut({ ok: true, row: row, status: status });
       }
 
+      if (payload.action === 'delete') {
+        const lock = LockService.getScriptLock();
+        lock.waitLock(10000);
+        try {
+          const row = Number(payload.row);
+          if (!row || row < 2 || row > sh.getLastRow()) {
+            return jsonOut({ ok: false, error: 'Invalid row.' });
+          }
+          sh.deleteRow(row);
+          return jsonOut({ ok: true, deletedRow: row });
+        } finally {
+          lock.releaseLock();
+        }
+      }
+
       return jsonOut({ ok: false, error: 'Unknown action.' });
     }
 
