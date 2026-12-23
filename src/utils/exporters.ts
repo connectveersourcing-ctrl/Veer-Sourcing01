@@ -195,6 +195,25 @@ export function createXlsxBlob(headers: string[], rows: (string | number)[][]): 
   });
 }
 
+function escapeCsvCell(val: string | number): string {
+  let s = String(val ?? '');
+  if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`;
+  if (/[",\r\n]/.test(s)) {
+    return `"${s.replace(/"/g, '""')}"`;
+  }
+  return s;
+}
+
+export function createCsvBlob(headers: string[], rows: (string | number)[][]): Blob {
+  const lines = [
+    headers.map(escapeCsvCell).join(','),
+    ...rows.map((r) => r.map(escapeCsvCell).join(',')),
+  ];
+  return new Blob(['\uFEFF' + lines.join('\r\n') + '\r\n'], {
+    type: 'text/csv;charset=utf-8',
+  });
+}
+
 export function triggerDownload(blob: Blob, filename: string): void {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');

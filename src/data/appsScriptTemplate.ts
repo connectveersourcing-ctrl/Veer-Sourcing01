@@ -19,14 +19,15 @@ export const APPS_SCRIPT_CODE = `/**
 const ADMIN_ID = 'admin';
 const ADMIN_PASSWORD = 'CHANGE_THIS_STRONG_PASSWORD';
 const STATUS_COL = 7; // Column G = Status
-const SHEET_NAME = 'Leads';
+const SHEET_NAME = 'veersourcing_leads';
+const ALT_SHEET_NAME = 'Leads';
 const CONTENT_SHEET_NAME = 'SiteContent';
 const CHUNK_SIZE = 40000; // Safe below Google Sheets 50,000-char cell limit
 const LOCK_LIMIT = 5;
 const LOCK_SECONDS = 600; // 10 minutes
 
 const HEADERS = [
-  'Sr.No',
+  'Sr.no',
   'Date',
   'Name',
   'Phone no',
@@ -40,7 +41,7 @@ const HEADERS = [
 
 function getSheet() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
-  let sh = ss.getSheetByName(SHEET_NAME);
+  let sh = ss.getSheetByName(SHEET_NAME) || ss.getSheetByName(ALT_SHEET_NAME);
   if (!sh) {
     sh = ss.getSheets()[0];
     sh.setName(SHEET_NAME);

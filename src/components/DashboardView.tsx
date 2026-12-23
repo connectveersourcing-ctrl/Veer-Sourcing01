@@ -25,7 +25,7 @@ import {
   saveDashAuth,
   updateEnquiryStatus,
 } from '../utils/leadStore';
-import { createXlsxBlob, triggerDownload } from '../utils/exporters';
+import { createCsvBlob, createXlsxBlob, triggerDownload } from '../utils/exporters';
 import { BrandMark } from './BrandMark';
 
 interface DashboardViewProps {
@@ -214,9 +214,21 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     });
   };
 
-  const exportExcel = () => {
-    const headers = ['Sr.No', 'Date', 'Name', 'Phone no', 'Location', 'Requirement', 'Status', 'Category', 'Company', 'Type'];
-    const data = rows.map((r) => [
+  const LEAD_EXPORT_HEADERS = [
+    'Sr.no',
+    'Date',
+    'Name',
+    'Phone no',
+    'Location',
+    'Requirement',
+    'Status',
+    'Category',
+    'Company',
+    'Type',
+  ];
+
+  const buildExportRows = () =>
+    rows.map((r) => [
       r.srno,
       r.date,
       r.name,
@@ -228,9 +240,17 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       r.company,
       r.type,
     ]);
-    const blob = createXlsxBlob(headers, data);
-    triggerDownload(blob, 'Veersourcing-Leads.xlsx');
-    showToast('Excel file exported.');
+
+  const exportCsv = () => {
+    const blob = createCsvBlob(LEAD_EXPORT_HEADERS, buildExportRows());
+    triggerDownload(blob, 'veersourcing_leads.csv');
+    showToast('veersourcing_leads.csv downloaded.');
+  };
+
+  const exportExcel = () => {
+    const blob = createXlsxBlob(LEAD_EXPORT_HEADERS, buildExportRows());
+    triggerDownload(blob, 'veersourcing_leads.xlsx');
+    showToast('veersourcing_leads.xlsx downloaded.');
   };
 
   const handleInstall = async () => {
@@ -762,12 +782,22 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               <div className="divide-y divide-[var(--d-border)] rounded-2xl border border-[var(--d-border)] bg-[var(--d-surface)]">
                 <button
                   type="button"
+                  onClick={exportCsv}
+                  className="flex min-h-[54px] w-full items-center justify-between px-5 text-sm font-medium"
+                >
+                  <span className="flex items-center gap-3">
+                    <Download className="h-4 w-4 text-[var(--d-accent)]" />
+                    Download CSV (veersourcing_leads.csv)
+                  </span>
+                </button>
+                <button
+                  type="button"
                   onClick={exportExcel}
                   className="flex min-h-[54px] w-full items-center justify-between px-5 text-sm font-medium"
                 >
                   <span className="flex items-center gap-3">
                     <Download className="h-4 w-4 text-[var(--d-accent)]" />
-                    Download Excel (.xlsx)
+                    Download Excel (veersourcing_leads.xlsx)
                   </span>
                 </button>
                 <button
