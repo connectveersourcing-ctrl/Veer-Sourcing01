@@ -2,20 +2,18 @@ export const APPS_SCRIPT_CODE = `/**
  * Veersourcing Lead Capture, Live Website Sync & Dashboard API (Google Apps Script)
  *
  * SETUP STEPS (Beginner Friendly):
- * 1. Create a new Google Sheet.
- * 2. Open Extensions > Apps Script, delete any default code, and paste this file.
- * 3. Change ADMIN_ID and ADMIN_PASSWORD below before deploying.
+ * 1. Open your Google Sheet > Extensions > Apps Script.
+ * 2. Delete ALL old code in Code.gs and paste this entire file.
+ * 3. Change ADMIN_PASSWORD below to your own strong password.
  * 4. Run setupStatusColumn() ONCE from the toolbar and click "Review permissions" > Allow.
- * 5. Click Deploy > New deployment > Web app.
- *    - Execute as: Me
- *    - Who has access: Anyone
- * 6. Copy the generated /exec URL and paste it into Admin > Contact & Live Sync.
- * 7. For future updates: Deploy > Manage deployments > Edit (pencil) > New version (keeps the same URL).
+ * 5. Click Deploy > Manage deployments > Edit (pencil icon) > Version: "New version" > Deploy.
+ *    (If deploying for the first time: Deploy > New deployment > Web app > Execute as: Me > Who has access: Anyone.)
+ * 6. Keep the same /exec URL in Admin > 3. Contact & Live Sync.
  *
- * LIVE WEBSITE SYNC:
- * - Edits you save in Admin Panel (Projects, Text, Contact, Address) are saved into a
- *   "SiteContent" tab in this Google Sheet and reflected directly on your website without
- *   downloading any ZIP file.
+ * WHAT THIS ENABLES:
+ * - Buyer RFQs, WhatsApp enquiries & supplier applications -> "Leads" tab
+ * - Live Admin Panel updates (Projects, Text, Address, Contact) -> "SiteContent" tab
+ *   (reflected directly on your website for all visitors without downloading any ZIP)
  */
 
 const ADMIN_ID = 'admin';
@@ -131,6 +129,46 @@ function jsonOut(obj) {
     .setMimeType(ContentService.MimeType.JSON);
 }
 
+function appendLeadRow(p) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    const sh = getSheet();
+    if (sh.getLastRow() === 0) setupStatusColumn();
+    const nextSr = Math.max(1, sh.getLastRow());
+    sh.appendRow([
+      nextSr,
+      nowIST(),
+      safeText(p.name),
+      safeText(p.phone),
+      safeText(p.location),
+      safeText(p.requirement),
+      'Not contacted',
+      safeText(p.category || 'Other'),
+      safeText(p.company || ''),
+      safeText(p.type === 'Supplier' ? 'Supplier' : 'Buyer'),
+    ]);
+    return nextSr;
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function parseFormBody(raw) {
+  const out = {};
+  if (!raw) return out;
+  String(raw).split('&').forEach(function (pair) {
+    if (!pair) return;
+    const eq = pair.indexOf('=');
+    const k = eq >= 0 ? pair.slice(0, eq) : pair;
+    const v = eq >= 0 ? pair.slice(eq + 1) : '';
+    try {
+      out[decodeURIComponent(k.replace(/\\+/g, ' '))] = decodeURIComponent(v.replace(/\\+/g, ' '));
+    } catch (e) {}
+  });
+  return out;
+}
+
 // Checks admin credentials with 10-minute lockout after 5 wrong attempts
 function auth(id, password) {
   const cache = CacheService.getScriptCache();
@@ -167,12 +205,20 @@ function doGet(e) {
 
 function doPost(e) {
   try {
-    const contentType = (e.postData && e.postData.type) || '';
-    const raw = (e.postData && e.postData.contents) || '';
+    const contentType = (e && e.postData && e.postData.type) || '';
+    const raw = (e && e.postData && e.postData.contents) || '';
 
     // 1. JSON API calls sent as text/plain (avoids CORS preflight)
     if (contentType.indexOf('text/plain') !== -1 || raw.trim().startsWith('{')) {
       const payload = JSON.parse(raw || '{}');
+
+      // Public lead submission via JSON
+      if (payload.action === 'submit') {
+        const srno = appendLeadRow(payload);
+        return jsonOut({ ok: true, srno: srno });
+      }
+
+      // Admin/Dashboard calls require authentication
       const check = auth(payload.id, payload.password);
       if (!check.ok) return jsonOut(check);
 
@@ -227,25 +273,11 @@ function doPost(e) {
     }
 
     // 2. Public form submission (application/x-www-form-urlencoded)
-    const p = e.parameter || {};
-    const sh = getSheet();
-    if (sh.getLastRow() === 0) setupStatusColumn();
-
-    const nextSr = Math.max(1, sh.getLastRow());
-    sh.appendRow([
-      nextSr,
-      nowIST(),
-      safeText(p.name),
-      safeText(p.phone),
-      safeText(p.location),
-      safeText(p.requirement),
-      'Not contacted',
-      safeText(p.category || 'Other'),
-      safeText(p.company || ''),
-      safeText(p.type === 'Supplier' ? 'Supplier' : 'Buyer'),
-    ]);
-
-    return jsonOut({ ok: true });
+    const params = (e && e.parameter && Object.keys(e.parameter).length > 0)
+      ? e.parameter
+      : parseFormBody(raw);
+    const srno = appendLeadRow(params);
+    return jsonOut({ ok: true, srno: srno });
   } catch (err) {
     return jsonOut({ ok: false, error: String(err) });
   }

@@ -190,7 +190,7 @@ export const RequirementBuilder: React.FC<RequirementBuilderProps> = ({
 
     setSubmitting(true);
     try {
-      await saveEnquiry({
+      const result = await saveEnquiry({
         name: contact.name,
         phone: contact.phone,
         location,
@@ -199,6 +199,9 @@ export const RequirementBuilder: React.FC<RequirementBuilderProps> = ({
         company,
         type: 'Buyer',
       });
+      if (!result.sentToSheet && result.sheetError) {
+        setErrorMsg(`Saved locally, but Google Sheet sync failed: ${result.sheetError}`);
+      }
       const info: SubmittedRequirementInfo = {
         name: contact.name.trim(),
         phone: contact.phone.trim(),
@@ -290,6 +293,11 @@ export const RequirementBuilder: React.FC<RequirementBuilderProps> = ({
                   <p className="mt-2 max-w-lg text-sm text-[var(--muted)]">
                     Your details are already ready below — tap WhatsApp to send this short summary directly without re-entering anything.
                   </p>
+                  {errorMsg && (
+                    <p role="alert" className="mt-3 max-w-xl rounded-xl border border-amber-300 bg-amber-50 px-3.5 py-2 text-xs text-amber-900">
+                      {errorMsg}
+                    </p>
+                  )}
                   <pre className="mt-5 w-full max-w-xl whitespace-pre-wrap rounded-xl border border-[var(--border)] bg-[var(--surface-alt)] p-4 text-left font-sans text-xs leading-relaxed text-[var(--text)]">
                     {submittedInfo.waText}
                   </pre>

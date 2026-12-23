@@ -88,8 +88,10 @@ export function getSiteConfig(): SiteConfig {
     const parsed = JSON.parse(raw);
     const oldUrl = 'https://script.google.com/macros/s/AKfycbySAZbwzR69nqAIeqtXvtNHUD1YA_IYGqVgpUwBP8VbYjhqrjNzlz-1nRqDwpJ08fJL3g/exec';
     const resolvedUrl =
-      typeof parsed.sheetUrl === 'string' && parsed.sheetUrl !== oldUrl
-        ? parsed.sheetUrl
+      typeof parsed.sheetUrl === 'string' &&
+      parsed.sheetUrl.trim().startsWith('https://') &&
+      parsed.sheetUrl.trim() !== oldUrl
+        ? parsed.sheetUrl.trim()
         : DEFAULT_SITE_CONFIG.sheetUrl;
     return {
       ...DEFAULT_SITE_CONFIG,
@@ -132,9 +134,10 @@ export async function fetchLiveSiteContent(): Promise<{
   config?: SiteConfig;
   projects?: ProjectItem[];
   updatedAt?: string;
+  error?: string;
 }> {
   const sheetUrl = getEffectiveSheetUrl();
-  if (!sheetUrl) return { ok: false };
+  if (!sheetUrl) return { ok: false, error: 'No Google Apps Script URL configured.' };
   try {
     const sep = sheetUrl.includes('?') ? '&' : '?';
     const res = await fetch(`${sheetUrl}${sep}action=content&t=${Date.now()}`, {
@@ -142,13 +145,25 @@ export async function fetchLiveSiteContent(): Promise<{
       cache: 'no-store',
     });
     const text = await res.text();
-    const json = JSON.parse(text) as {
+    let json: {
       ok?: boolean;
       config?: Partial<SiteConfig> | null;
       projects?: ProjectItem[] | null;
       updatedAt?: string;
+      error?: string;
     };
-    if (json.ok !== true) return { ok: false };
+    try {
+      json = JSON.parse(text);
+    } catch {
+      const missingDoGet = text.includes('Script function not found: doGet');
+      return {
+        ok: false,
+        error: missingDoGet
+          ? 'Your Google Sheet script needs the updated Code.gs (missing doGet). Copy it from Tab 3, paste into Extensions > Apps Script, and click Deploy > Manage deployments > Edit > New version.'
+          : 'Your /exec URL returned HTML instead of JSON. Check that "Who has access" is set to "Anyone".',
+      };
+    }
+    if (json.ok !== true) return { ok: false, error: json.error || 'Could not read live sheet content.' };
     let nextConfig: SiteConfig | undefined;
     let nextProjects: ProjectItem[] | undefined;
     if (json.config && typeof json.config === 'object') {
@@ -169,7 +184,7 @@ export async function fetchLiveSiteContent(): Promise<{
     }
     return { ok: true, config: nextConfig, projects: nextProjects, updatedAt: json.updatedAt };
   } catch {
-    return { ok: false };
+    return { ok: false, error: 'Could not reach the Google Apps Script URL.' };
   }
 }
 
@@ -252,7 +267,9 @@ let lastSubmissionTime = 0;
  * 3) Supplier application dialog
  * 4) WhatsApp gate dialog
  */
-export async function saveEnquiry(input: SaveEnquiryInput): Promise<{ ok: boolean; record: EnquiryRecord; sentToSheet: boolean }> {
+export async function saveEnquiry(
+  input: SaveEnquiryInput
+): Promise<{ ok: boolean; record: EnquiryRecord; sentToSheet: boolean; sheetError?: string }> {
   const fingerprint = `${input.type}|${input.phone}|${input.category}|${input.requirement}`;
   const now = Date.now();
   // Hard deduplication guard against accidental double submits
@@ -285,6 +302,7 @@ export async function saveEnquiry(input: SaveEnquiryInput): Promise<{ ok: boolea
 
   const sheetUrl = getEffectiveSheetUrl();
   let sentToSheet = false;
+  let sheetError: string | undefined;
   if (sheetUrl) {
     try {
       const body = new URLSearchParams({
@@ -296,19 +314,28 @@ export async function saveEnquiry(input: SaveEnquiryInput): Promise<{ ok: boolea
         company: sanitizeSheetFormula(record.company),
         type: record.type,
       });
-      await fetch(sheetUrl, {
+      const res = await fetch(sheetUrl, {
         method: 'POST',
-        mode: 'no-cors',
-        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-        body,
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' },
+        body: body.toString(),
       });
-      sentToSheet = true;
+      const text = await res.text();
+      try {
+        const json = JSON.parse(text) as { ok?: boolean; error?: string };
+        if (json.ok === true) {
+          sentToSheet = true;
+        } else {
+          sheetError = json.error || 'Apps Script rejected the submission.';
+        }
+      } catch {
+        sheetError = 'Apps Script returned HTML instead of JSON. Redeploy as "Anyone" with a New version.';
+      }
     } catch {
-      sentToSheet = false;
+      sheetError = 'Could not reach the Google Sheet URL.';
     }
   }
 
-  return { ok: true, record, sentToSheet };
+  return { ok: true, record, sentToSheet, sheetError };
 }
 
 export async function fetchEnquiriesFromBackend(

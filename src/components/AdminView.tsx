@@ -20,6 +20,7 @@ import { APPS_SCRIPT_CODE } from '../data/appsScriptTemplate';
 import { ProjectItem, SiteConfig, SOURCING_CATEGORIES } from '../data/sourcingData';
 import {
   fetchEnquiriesFromBackend,
+  fetchLiveSiteContent,
   saveProjects,
   saveSiteConfig,
   syncSiteContentToBackend,
@@ -131,6 +132,13 @@ export const AdminView: React.FC<AdminViewProps> = ({
       return;
     }
     setAuthed(true);
+    fetchLiveSiteContent().then((check) => {
+      if (!check.ok && check.error) {
+        setSyncNote(check.error);
+      } else if (check.ok) {
+        setSyncNote('Google Sheet live sync is connected and active.');
+      }
+    });
   };
 
   const handleLocalImagePick = (e: React.ChangeEvent<HTMLInputElement>) => {
