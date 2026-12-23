@@ -8,10 +8,13 @@ import {
 } from '../utils/leadStore';
 import { CommonLeadFields, CommonLeadValue } from './CommonLeadFields';
 
+import type { SubmittedRequirementInfo } from './RequirementBuilder';
+
 interface WhatsAppGateModalProps {
   open: boolean;
   categoryContext: string;
   config: SiteConfig;
+  prefilledLead?: SubmittedRequirementInfo | null;
   onClose: () => void;
   onSaved?: () => void;
 }
@@ -25,6 +28,7 @@ export const WhatsAppGateModal: React.FC<WhatsAppGateModalProps> = ({
   open,
   categoryContext,
   config,
+  prefilledLead,
   onClose,
   onSaved,
 }) => {
@@ -43,12 +47,19 @@ export const WhatsAppGateModal: React.FC<WhatsAppGateModalProps> = ({
 
   useEffect(() => {
     if (!open) return;
+    if (prefilledLead) {
+      setReadyMessage({
+        url: prefilledLead.waUrl,
+        text: prefilledLead.waText,
+        hasNumber: Boolean((config.whatsappNumber || '917676873015').replace(/\D/g, '')),
+      });
+    }
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [open, onClose]);
+  }, [open, prefilledLead, config.whatsappNumber, onClose]);
 
   if (!open) return null;
 
@@ -130,7 +141,7 @@ export const WhatsAppGateModal: React.FC<WhatsAppGateModalProps> = ({
           <div>
             <p className="text-xs font-medium text-[var(--accent)]">WhatsApp quick connect</p>
             <h2 id="wa-gate-title" className="font-display mt-1 text-xl font-bold text-[var(--text)]">
-              Enter contact details first
+              {readyMessage ? 'Ready to send on WhatsApp' : 'Enter contact details first'}
             </h2>
           </div>
           <button
@@ -148,12 +159,12 @@ export const WhatsAppGateModal: React.FC<WhatsAppGateModalProps> = ({
             <p className="text-sm text-[var(--muted)]">
               Your details have been saved.{' '}
               {readyMessage.hasNumber
-                ? 'Use the link below to open WhatsApp with your prefilled message.'
-                : 'Use the prepared message below or configure the WhatsApp number in Admin > Settings.'}
+                ? 'Tap below to open WhatsApp with your short summary already filled in.'
+                : 'Use the prepared message below or configure the WhatsApp number in Admin.'}
             </p>
-            <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-alt)] p-3.5 text-xs leading-relaxed text-[var(--text)]">
+            <pre className="whitespace-pre-wrap rounded-xl border border-[var(--border)] bg-[var(--surface-alt)] p-3.5 font-sans text-xs leading-relaxed text-[var(--text)]">
               {readyMessage.text}
-            </div>
+            </pre>
             <div className="flex flex-wrap items-center gap-3">
               <a
                 href={readyMessage.url}

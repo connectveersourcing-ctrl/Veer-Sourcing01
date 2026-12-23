@@ -4,7 +4,7 @@ import { Header } from './components/Header';
 import { Hero } from './components/Hero';
 import { AboutSection } from './components/AboutSection';
 import { CategoriesSection } from './components/CategoriesSection';
-import { RequirementBuilder } from './components/RequirementBuilder';
+import { RequirementBuilder, SubmittedRequirementInfo } from './components/RequirementBuilder';
 import { ProcessAndWhy } from './components/ProcessAndWhy';
 import { ProjectsSection } from './components/ProjectsSection';
 import { FaqAndContact } from './components/FaqAndContact';
@@ -46,6 +46,7 @@ export default function App() {
     open: false,
     category: '',
   });
+  const [lastSubmittedLead, setLastSubmittedLead] = useState<SubmittedRequirementInfo | null>(null);
   const [legalPage, setLegalPage] = useState<'about' | 'privacy' | 'terms' | null>(null);
 
   useEffect(() => {
@@ -134,6 +135,7 @@ export default function App() {
           config={config}
           preselectedCategoryId={preselectedCategoryId}
           onOpenWhatsAppGate={(catName) => setWaGate({ open: true, category: catName })}
+          onRequirementSubmitted={(info) => setLastSubmittedLead(info)}
         />
 
         <ProcessAndWhy />
@@ -186,6 +188,7 @@ export default function App() {
         open={waGate.open}
         categoryContext={waGate.category}
         config={config}
+        prefilledLead={lastSubmittedLead}
         onClose={() => setWaGate({ open: false, category: '' })}
       />
 

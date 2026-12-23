@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { ArrowLeft, ArrowRight, Loader2, Mail, MessageCircle } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Check, Copy, Loader2, Mail, MessageCircle } from 'lucide-react';
 import {
   COUNTRIES,
   FREQUENCIES,
@@ -16,10 +16,22 @@ import { CommonLeadFields, CommonLeadValue } from './CommonLeadFields';
 import { SuccessTickSvg } from './BrandMark';
 import { Reveal } from './Reveal';
 
+export interface SubmittedRequirementInfo {
+  name: string;
+  phone: string;
+  company: string;
+  location: string;
+  category: string;
+  summary: string;
+  waText: string;
+  waUrl: string;
+}
+
 interface RequirementBuilderProps {
   config: SiteConfig;
   preselectedCategoryId: string | null;
   onOpenWhatsAppGate: (categoryName: string) => void;
+  onRequirementSubmitted?: (info: SubmittedRequirementInfo) => void;
   onEnquirySaved?: () => void;
 }
 
@@ -29,7 +41,7 @@ const inputCls =
 export const RequirementBuilder: React.FC<RequirementBuilderProps> = ({
   config,
   preselectedCategoryId,
-  onOpenWhatsAppGate,
+  onRequirementSubmitted,
   onEnquirySaved,
 }) => {
   const [step, setStep] = useState(1);
@@ -53,7 +65,8 @@ export const RequirementBuilder: React.FC<RequirementBuilderProps> = ({
   const [errorMsg, setErrorMsg] = useState('');
   const [shake, setShake] = useState(false);
   const [submitting, setSubmitting] = useState(false);
-  const [submittedSummary, setSubmittedSummary] = useState<string | null>(null);
+  const [submittedInfo, setSubmittedInfo] = useState<SubmittedRequirementInfo | null>(null);
+  const [copiedWa, setCopiedWa] = useState(false);
 
   const selectedCategory =
     SOURCING_CATEGORIES.find((c) => c.id === categoryId) || SOURCING_CATEGORIES[0];
@@ -64,7 +77,7 @@ export const RequirementBuilder: React.FC<RequirementBuilderProps> = ({
     if (match) {
       setCategoryId(match.id);
       setItemFields({});
-      setSubmittedSummary(null);
+      setSubmittedInfo(null);
       setStep(2);
       setErrorMsg('');
     }
@@ -91,7 +104,7 @@ export const RequirementBuilder: React.FC<RequirementBuilderProps> = ({
       })
       .filter(Boolean)
       .join(', ');
-    const parts = [`${selectedCategory.shortName} (Requirement Builder) - ${details || 'Item requested'}.`];
+    const parts = [`${selectedCategory.shortName} - ${details || 'Item requested'}.`];
     if (quantity.trim()) parts.push(`Qty: ${quantity.trim()} ${unit}, ${frequency.toLowerCase()}.`);
     else parts.push(`Freq: ${frequency.toLowerCase()}.`);
     const deliv = deliveryCity === 'Other' ? deliveryOtherCity.trim() : deliveryCity;
@@ -99,6 +112,34 @@ export const RequirementBuilder: React.FC<RequirementBuilderProps> = ({
     if (requiredBy) parts.push(`Need by: ${requiredBy}.`);
     if (qualityNotes.trim()) parts.push(`Notes: ${qualityNotes.trim()}.`);
     return parts.join(' ');
+  };
+
+  const buildShortWhatsAppText = (loc: string): string => {
+    const details = selectedCategory.builderFields
+      .map((f) => {
+        const val = (itemFields[f.key] || '').trim();
+        return val ? `${f.label}: ${val}` : '';
+      })
+      .filter(Boolean)
+      .join(', ');
+    const lines = [
+      'Hello Veersourcing,',
+      '',
+      `Name: ${contact.name.trim()}`,
+      `Requirement: ${selectedCategory.shortName}${details ? ` – ${details}` : ''}`,
+    ];
+    if (quantity.trim()) {
+      lines.push(`Qty: ${quantity.trim()} ${unit} (${frequency})`);
+    } else {
+      lines.push(`Frequency: ${frequency}`);
+    }
+    const deliv = deliveryCity === 'Other' ? deliveryOtherCity.trim() : deliveryCity;
+    lines.push(`Address: ${loc}${deliv && deliv !== loc ? ` (Deliver to: ${deliv})` : ''}`);
+    lines.push(`Phone: ${contact.phone.trim()}`);
+    if (company.trim()) lines.push(`Company: ${company.trim()}`);
+    if (requiredBy) lines.push(`Need by: ${requiredBy}`);
+    if (qualityNotes.trim()) lines.push(`Notes: ${qualityNotes.trim()}`);
+    return lines.join('\n');
   };
 
   const goNext = () => {
@@ -139,19 +180,37 @@ export const RequirementBuilder: React.FC<RequirementBuilderProps> = ({
       return;
     }
 
+    const location = composeLocation(contact.city, contact.otherCity, contact.area);
     const summary = buildCompactSummary();
+    const waText = buildShortWhatsAppText(location);
+    const cleanNumber = (config.whatsappNumber || '917676873015').replace(/\D/g, '');
+    const waUrl = cleanNumber
+      ? `https://wa.me/${cleanNumber}?text=${encodeURIComponent(waText)}`
+      : `https://wa.me/?text=${encodeURIComponent(waText)}`;
+
     setSubmitting(true);
     try {
       await saveEnquiry({
         name: contact.name,
         phone: contact.phone,
-        location: composeLocation(contact.city, contact.otherCity, contact.area),
+        location,
         requirement: summary,
         category: selectedCategory.name,
         company,
         type: 'Buyer',
       });
-      setSubmittedSummary(summary);
+      const info: SubmittedRequirementInfo = {
+        name: contact.name.trim(),
+        phone: contact.phone.trim(),
+        company: company.trim(),
+        location,
+        category: selectedCategory.name,
+        summary,
+        waText,
+        waUrl,
+      };
+      setSubmittedInfo(info);
+      onRequirementSubmitted?.(info);
       onEnquirySaved?.();
     } catch {
       triggerError('This enquiry was already submitted. Please wait a moment.');
@@ -160,8 +219,20 @@ export const RequirementBuilder: React.FC<RequirementBuilderProps> = ({
     }
   };
 
+  const handleCopyWa = async () => {
+    if (!submittedInfo) return;
+    try {
+      await navigator.clipboard.writeText(submittedInfo.waText);
+      setCopiedWa(true);
+      setTimeout(() => setCopiedWa(false), 1800);
+    } catch {
+      // ignore
+    }
+  };
+
   const resetBuilder = () => {
-    setSubmittedSummary(null);
+    setSubmittedInfo(null);
+    setCopiedWa(false);
     setStep(1);
     setItemFields({});
     setQuantity('');
@@ -188,7 +259,7 @@ export const RequirementBuilder: React.FC<RequirementBuilderProps> = ({
         <Reveal delayMs={100}>
           <div className="mt-8 overflow-hidden rounded-[var(--radius-card)] border border-[var(--border)] bg-white shadow-[var(--shadow-soft)]">
             {/* Progress header */}
-            {!submittedSummary && (
+            {!submittedInfo && (
               <div className="border-b border-[var(--border)] bg-[var(--surface-alt)]/50 px-5 py-4 md:px-8">
                 <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--muted)]">
                   <span className="font-semibold text-[var(--brand-dark)]">
@@ -210,35 +281,48 @@ export const RequirementBuilder: React.FC<RequirementBuilderProps> = ({
             )}
 
             <div className={`p-5 md:p-8 ${shake ? 'animate-shake' : ''}`}>
-              {submittedSummary ? (
+              {submittedInfo ? (
                 <div className="flex flex-col items-center py-6 text-center tab-fade">
                   <SuccessTickSvg className="h-14 w-14" />
                   <h3 className="font-display mt-4 text-2xl font-bold text-[var(--brand-dark)]">
                     Requirement saved
                   </h3>
                   <p className="mt-2 max-w-lg text-sm text-[var(--muted)]">
-                    Your structured RFQ has been recorded. Need to send technical drawings, BOMs, or spec sheets? Use the options below.
+                    Your details are already ready below — tap WhatsApp to send this short summary directly without re-entering anything.
                   </p>
-                  <div className="mt-5 w-full max-w-xl rounded-xl border border-[var(--border)] bg-[var(--surface-alt)] p-4 text-left text-xs leading-relaxed text-[var(--text)]">
-                    {submittedSummary}
-                  </div>
+                  <pre className="mt-5 w-full max-w-xl whitespace-pre-wrap rounded-xl border border-[var(--border)] bg-[var(--surface-alt)] p-4 text-left font-sans text-xs leading-relaxed text-[var(--text)]">
+                    {submittedInfo.waText}
+                  </pre>
                   <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
-                    <button
-                      type="button"
-                      onClick={() => onOpenWhatsAppGate(selectedCategory.name)}
+                    <a
+                      href={submittedInfo.waUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
                       className="vs-btn-motion inline-flex min-h-[46px] items-center gap-2 rounded-full bg-[var(--accent)] px-6 text-sm font-semibold text-[var(--accent-ink)] hover:bg-[var(--accent-hover)]"
                     >
                       <MessageCircle className="h-4 w-4" aria-hidden="true" />
-                      Share files on WhatsApp
+                      Send on WhatsApp
+                    </a>
+                    <button
+                      type="button"
+                      onClick={handleCopyWa}
+                      className="vs-btn-motion inline-flex min-h-[46px] items-center gap-2 rounded-full border border-[var(--border-strong)] bg-white px-5 text-sm font-semibold text-[var(--brand-dark)] hover:border-[var(--accent)]"
+                    >
+                      {copiedWa ? (
+                        <Check className="h-4 w-4 text-[var(--success)]" aria-hidden="true" />
+                      ) : (
+                        <Copy className="h-4 w-4" aria-hidden="true" />
+                      )}
+                      {copiedWa ? 'Copied' : 'Copy text'}
                     </button>
                     <a
                       href={`mailto:${config.email}?subject=${encodeURIComponent(
-                        `Veersourcing RFQ files — ${selectedCategory.shortName}`
-                      )}`}
+                        `Veersourcing RFQ — ${selectedCategory.shortName}`
+                      )}&body=${encodeURIComponent(submittedInfo.waText)}`}
                       className="vs-btn-motion inline-flex min-h-[46px] items-center gap-2 rounded-full border border-[var(--border-strong)] bg-white px-5 text-sm font-semibold text-[var(--brand-dark)] hover:border-[var(--accent)]"
                     >
                       <Mail className="h-4 w-4" aria-hidden="true" />
-                      {config.email}
+                      Email files
                     </a>
                   </div>
                   <button
