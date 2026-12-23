@@ -1,0 +1,282 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  /* Crisp White + Veersourcing Logo Pine-Teal Theme */
+  --bg: #ffffff;
+  --surface: #ffffff;
+  --surface-alt: #f2f7f6;
+  --surface-2: #e9f2f0;
+  --input-bg: #f6faf9;
+  --border: rgba(10, 75, 71, 0.13);
+  --border-strong: rgba(10, 75, 71, 0.28);
+  --text: #072826;
+  --muted: #45625e;
+  --brand-dark: #0a4b47;
+  --accent: #0d7f76;
+  --accent-hover: #0a6860;
+  --accent-soft: rgba(13, 127, 118, 0.1);
+  --accent-ink: #ffffff;
+  --success: #15803d;
+  --warning: #b45309;
+  --danger: #dc2626;
+
+  --radius-card: 14px;
+  --radius-pill: 999px;
+  --shadow-soft: 0 18px 42px -22px rgba(7, 40, 38, 0.22);
+  --shadow-card: 0 14px 32px -20px rgba(7, 40, 38, 0.24);
+
+  --dur-fast: 150ms;
+  --dur-base: 300ms;
+  --dur-slow: 600ms;
+  --ease-out: cubic-bezier(0.2, 0.7, 0.2, 1);
+
+  --font-display: 'Sora', system-ui, -apple-system, sans-serif;
+  --font-body: 'Manrope', system-ui, -apple-system, sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, monospace;
+}
+
+/* Dashboard Dual-Theme Tokens (Auto / Light / Dark) */
+.dash-root {
+  --d-bg: #071010;
+  --d-surface: #0e1a1a;
+  --d-surface-2: #152524;
+  --d-border: rgba(214, 236, 233, 0.12);
+  --d-text: #eef5f4;
+  --d-muted: #96aea9;
+  --d-accent: #1cb3a4;
+  --d-accent-soft: rgba(28, 179, 164, 0.15);
+  --d-accent-ink: #041917;
+  --d-shadow: 0 12px 30px -16px rgba(0, 0, 0, 0.65);
+}
+
+.dash-root[data-theme="light"] {
+  --d-bg: #f3f7f6;
+  --d-surface: #ffffff;
+  --d-surface-2: #ebf2f1;
+  --d-border: rgba(11, 79, 74, 0.12);
+  --d-text: #072826;
+  --d-muted: #45625e;
+  --d-accent: #0d7f76;
+  --d-accent-soft: rgba(13, 127, 118, 0.1);
+  --d-accent-ink: #ffffff;
+  --d-shadow: 0 10px 26px -16px rgba(8, 39, 36, 0.18);
+}
+
+html {
+  scroll-behavior: smooth;
+  background-color: var(--bg);
+  color: var(--text);
+  font-family: var(--font-body);
+}
+
+body {
+  background-color: var(--bg);
+  color: var(--text);
+  font-family: var(--font-body);
+  -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
+}
+
+.font-display {
+  font-family: var(--font-display);
+}
+
+.font-mono-num {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Visible accessible keyboard focus ring */
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Staggered hero fade + rise */
+@keyframes heroRise {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.hero-stagger-1 {
+  animation: heroRise var(--dur-slow) var(--ease-out) both;
+}
+.hero-stagger-2 {
+  animation: heroRise var(--dur-slow) var(--ease-out) 90ms both;
+}
+.hero-stagger-3 {
+  animation: heroRise var(--dur-slow) var(--ease-out) 180ms both;
+}
+.hero-stagger-4 {
+  animation: heroRise var(--dur-slow) var(--ease-out) 260ms both;
+}
+
+/* Gentle continuous float for hero visual frame */
+@keyframes gentleFloat {
+  0%, 100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-6px);
+  }
+}
+
+.hero-float {
+  animation: gentleFloat 6s ease-in-out infinite;
+}
+
+@keyframes modalIn {
+  from {
+    opacity: 0;
+    transform: scale(0.96) translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+.modal-animate {
+  animation: modalIn var(--dur-base) var(--ease-out) both;
+}
+
+@keyframes shakeX {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-7px); }
+  40% { transform: translateX(7px); }
+  60% { transform: translateX(-5px); }
+  80% { transform: translateX(5px); }
+}
+
+.animate-shake {
+  animation: shakeX 360ms var(--ease-out);
+}
+
+@keyframes drawTick {
+  from {
+    stroke-dashoffset: 48;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.tick-draw {
+  stroke-dasharray: 48;
+  stroke-dashoffset: 48;
+  animation: drawTick 480ms var(--ease-out) 100ms forwards;
+}
+
+@keyframes waGentlePulse {
+  0%, 100% {
+    transform: scale(1);
+    opacity: 0.4;
+  }
+  50% {
+    transform: scale(1.26);
+    opacity: 0;
+  }
+}
+
+.wa-pulse-ring {
+  animation: waGentlePulse 2.4s ease-out infinite;
+}
+
+@keyframes fadeInSimple {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.tab-fade {
+  animation: fadeInSimple 260ms var(--ease-out) both;
+}
+
+/* Interactive underline links */
+.nav-link-underline {
+  position: relative;
+}
+.nav-link-underline::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  bottom: -4px;
+  width: 100%;
+  height: 2px;
+  border-radius: 2px;
+  background-color: var(--accent);
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform var(--dur-fast) var(--ease-out);
+}
+.nav-link-underline:hover::after,
+.nav-link-underline:focus-visible::after {
+  transform: scaleX(1);
+}
+
+/* Scroll reveal (opacity + transform only) */
+.reveal-item {
+  transition: opacity 580ms var(--ease-out), transform 580ms var(--ease-out);
+}
+.reveal-item.reveal-hidden {
+  opacity: 0;
+  transform: translateY(18px);
+}
+.reveal-item.reveal-shown {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+/* Card hover lift & subtle teal glow */
+.vs-card-lift {
+  transition: transform var(--dur-base) var(--ease-out),
+    border-color var(--dur-fast) var(--ease-out),
+    box-shadow var(--dur-base) var(--ease-out);
+}
+.vs-card-lift:hover {
+  transform: translateY(-4px);
+  border-color: rgba(13, 127, 118, 0.42);
+  box-shadow: 0 20px 38px -22px rgba(10, 75, 71, 0.28);
+}
+
+/* Button hover lift + press micro-interaction */
+.vs-btn-motion {
+  transition: transform var(--dur-fast) var(--ease-out),
+    background-color var(--dur-fast) var(--ease-out),
+    border-color var(--dur-fast) var(--ease-out),
+    color var(--dur-fast) var(--ease-out),
+    box-shadow var(--dur-fast) var(--ease-out);
+}
+.vs-btn-motion:hover {
+  transform: translateY(-1px);
+}
+.vs-btn-motion:active {
+  transform: scale(0.97);
+}
+
+/* Reduced motion honors user preference completely */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+  .reveal-item.reveal-hidden {
+    opacity: 1;
+    transform: none;
+  }
+  .hero-float {
+    animation: none;
+  }
+}

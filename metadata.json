@@ -1,0 +1,6 @@
+{
+  "name": "Veersourcing",
+  "description": "B2B sourcing partner across farm produce, CNC and VMC machining, packaging, polymers, electronics, electrical components, and textiles. Source. Supply. Succeed.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

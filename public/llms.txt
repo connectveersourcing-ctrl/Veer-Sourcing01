@@ -1,0 +1,23 @@
+# Veersourcing
+
+> Source. Supply. Succeed.
+
+Veersourcing is an online B2B sourcing company serving buyers and suppliers across seven categories:
+1. Farm produce
+2. CNC and VMC machining jobs
+3. Packaging
+4. Polymers
+5. Electronics
+6. Electrical components
+7. Textiles
+
+## Contact
+- Email: connect.veersourcing@gmail.com
+- Phone / WhatsApp: +91 7676873015
+- Location / Address: Pune & Kolhapur, Maharashtra, India
+
+## Notes
+- No prices or rates are published on the website.
+- Buyers submit RFQs through the 5-step Requirement Builder or WhatsApp gate.
+- Suppliers apply via the Supplier Application dialog.
+- Admin and Dashboard routes are private and excluded from search indexing.

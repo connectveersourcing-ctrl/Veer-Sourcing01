@@ -1,0 +1,6 @@
+User-agent: *
+Allow: /
+Disallow: /admin.html
+Disallow: /dashboard.html
+Content-Signal: search=yes, ai-input=yes, ai-train=no
+Sitemap: https://veersourcing.com/sitemap.xml
