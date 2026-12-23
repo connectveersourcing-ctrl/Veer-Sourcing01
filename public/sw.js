@@ -1,5 +1,5 @@
-const CACHE_NAME = 'veersourcing-shell-v1';
-const SHELL = ['/', '/manifest.json', '/icon.svg'];
+const CACHE_NAME = 'veersourcing-shell-v2';
+const SHELL = ['/', '/manifest.json', '/assets/aistudio/WhatsApp_Image_2026-12-23_at_7.09.49_PM_253d8f8b.jpeg'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(

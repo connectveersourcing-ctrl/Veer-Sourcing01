@@ -41,6 +41,8 @@ function makeSeoHead(opts: {
   <meta property="og:description" content="${esc(opts.description.slice(0, 160))}" />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="theme-color" content="#ffffff" />
+  <link rel="icon" type="image/jpeg" href="img/logo.jpeg" />
+  <link rel="apple-touch-icon" href="img/logo.jpeg" />
   <link rel="stylesheet" href="style.css" />`;
 }
 
